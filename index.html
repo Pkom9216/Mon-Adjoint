@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L'adjoint de Pacôme - Assistant Décisionnel d'Achat</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for beautiful budgeting charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#faf5ff',
+                            100: '#f3e8ff',
+                            500: '#c084fc',
+                            600: '#9333ea',
+                            700: '#7e22ce',
+                            800: '#6b21a8',
+                            900: '#581c87',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #c084fc;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col antialiased">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <!-- Nouveau logo : Avion Blanc + Dollar en Blanc combinés -->
+                <div class="relative bg-gradient-to-br from-brand-600 to-indigo-600 border border-brand-500 p-3 rounded-xl shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-plane-departure text-xl text-white"></i>
+                    <span class="absolute -bottom-1 -right-1 bg-white text-brand-950 rounded-full w-5 h-5 flex items-center justify-center text-xs font-black shadow-md">
+                        <i class="fa-solid fa-dollar-sign text-brand-950 text-[10px]"></i>
+                    </span>
+                </div>
+                <div>
+                    <h1 class="font-black text-xl tracking-tight bg-gradient-to-r from-white via-slate-100 to-brand-300 bg-clip-text text-transparent">L'adjoint de Pacôme</h1>
+                    <p class="text-xs text-brand-300 font-bold">Économiser pour s'évader, voyager et découvrir le monde ✈️</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <!-- API Key Config Drawer toggle -->
+                <button onclick="toggleConfig()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 border border-slate-700 transition">
+                    <i class="fa-solid fa-key text-brand-400"></i>
+                    <span>Clé API Gemini</span>
+                    <span id="key-status-indicator" class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                </button>
+                <div class="text-xs text-white px-3 py-1 bg-slate-950 border border-slate-800 rounded-lg font-bold">
+                    Mode: <span id="mode-text" class="text-brand-400">Démo Simulé</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- API Key Configuration Modal -->
+    <div id="config-drawer" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden flex justify-center items-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl relative">
+            <button onclick="toggleConfig()" class="absolute top-4 right-4 text-white hover:text-slate-300">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2 mb-2">
+                <i class="fa-solid fa-gears text-brand-400"></i> Configuration IA Live
+            </h3>
+            <p class="text-xs text-slate-200 mb-4 font-medium">
+                En intégrant une clé API Gemini (gratuite), Pacôme profite de recherches web réelles en direct. Sinon, le système utilise notre algorithme de simulation ultra-réaliste.
+            </p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Clé API Gemini 1.5/2.0</label>
+                    <input type="password" id="api-key-input" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500 transition">
+                </div>
+                <div class="text-[11px] text-slate-200 leading-relaxed bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-medium">
+                    <i class="fa-solid fa-info-circle text-brand-400 mr-1"></i>
+                    La clé est stockée uniquement sur votre navigateur actuel (localStorage). Aucun transfert vers un serveur externe n'est effectué en dehors de l'API de Google.
+                </div>
+                <div class="flex gap-2 justify-end pt-2">
+                    <button onclick="saveApiKey()" class="bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition w-full shadow-lg shadow-brand-600/20">
+                        Sauvegarder la clé
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Grid Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT PANEL: User Financial Profile (4 Cols) -->
+        <section class="lg:col-span-4 flex flex-col gap-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-5 relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-24 h-24 bg-brand-500/10 rounded-full blur-2xl"></div>
+                
+                <div class="border-b border-slate-800 pb-3 flex justify-between items-center">
+                    <h2 class="font-bold text-md text-white flex items-center gap-2">
+                        <i class="fa-solid fa-wallet text-brand-400"></i> Votre Profil Financier
+                    </h2>
+                    <span class="text-xs text-white bg-brand-500/20 border border-brand-500/30 px-2 py-0.5 rounded-full font-bold">Mensuel</span>
+                </div>
+
+                <!-- Profile Inputs -->
+                <div class="space-y-5">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="monthly-income" class="text-xs font-semibold text-slate-200">Revenus Nets Mensuels</label>
+                            <!-- Configuré par défaut sur 900 € comme demandé -->
+                            <span class="text-xs font-black text-brand-300" id="income-val">900 €</span>
+                        </div>
+                        <input type="range" id="monthly-income" min="500" max="10000" step="100" value="900" 
+                               class="w-full accent-brand-500 cursor-pointer" oninput="updateBudgetCalculations()">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="fixed-costs" class="text-xs font-semibold text-slate-200">Charges Fixes (Loyer, Assurances, Nourriture, Essence)</label>
+                            <!-- Gardé à 500 € d'après tes charges fixes habituelles -->
+                            <span class="text-xs font-black text-red-400" id="fixed-val">500 €</span>
+                        </div>
+                        <input type="range" id="fixed-costs" min="0" max="5000" step="50" value="500" 
+                               class="w-full accent-red-500 cursor-pointer" oninput="updateBudgetCalculations()">
+                    </div>
+
+                    <!-- Notification Règle 10% Plaisir verrouillée -->
+                    <div class="bg-gradient-to-r from-slate-950 to-slate-900 border border-brand-500/30 p-3 rounded-xl flex items-center gap-3 shadow-inner">
+                        <i class="fa-solid fa-gem text-brand-400 text-lg"></i>
+                        <div>
+                            <p class="text-[11px] font-black text-brand-300 uppercase tracking-wider">Règle d'or de Pacôme</p>
+                            <p class="text-xs text-slate-200 font-medium">Budget plaisir strictement limité à <strong class="text-white bg-brand-900/50 border border-brand-500/30 px-1 py-0.5 rounded">10%</strong> pour maximiser l'épargne voyage.</p>
+                        </div>
+                    </div>
+
+                    <!-- Financial Summary Boxes -->
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+                            <p class="text-[10px] text-slate-300 font-bold uppercase tracking-wider">Budget Plaisir (10%)</p>
+                            <p class="text-lg font-black text-white mt-1" id="pleasure-budget">90 €</p>
+                        </div>
+                        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+                            <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Épargne & Économies</p>
+                            <p class="text-lg font-black text-emerald-400 mt-1" id="savings-amount">310 €</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NEW YES/NO GAUGE (Feasibility score) -->
+                <div class="border-t border-slate-800 pt-4 mt-2">
+                    <p class="text-xs font-bold text-center text-slate-200 mb-2">Verdict instantané d'achat</p>
+                    <div class="w-full h-40 relative flex items-center justify-center">
+                        <canvas id="feasibilityChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pt-2">
+                            <span id="gauge-percentage" class="text-3xl font-black text-white">--%</span>
+                            <span id="gauge-label" class="text-[10px] font-bold uppercase tracking-wider text-slate-400">En attente</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Financial Rules Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                <div class="absolute -left-12 -bottom-12 w-28 h-28 bg-emerald-500/5 rounded-full blur-2xl"></div>
+                <h3 class="font-bold text-sm text-white mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-scale-balanced text-brand-400"></i> Charte Budgétaire de Pacôme
+                </h3>
+                <ul class="space-y-2.5 text-xs text-slate-200">
+                    <li class="flex items-start gap-2">
+                        <i class="fa-solid fa-plane-departure text-brand-400 mt-0.5 shrink-0"></i>
+                        <span><strong>Objectif Évasion :</strong> Chaque euro non dépensé dans le "plaisir inutile" alimente votre cagnotte pour voyager et découvrir le monde.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 shrink-0"></i>
+                        <span><strong>Filtre Anti-Caprice :</strong> Tout achat dépassant votre budget plaisir mensuel déclenche obligatoirement le questionnaire de nécessité pour éviter l'impulsion.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <i class="fa-solid fa-wrench text-emerald-400 mt-0.5 shrink-0"></i>
+                        <span><strong>Nuance d'Urgence :</strong> Si votre matériel (ordinateur, écran...) casse, le budget plaisir est préservé. L'achat est imputé sur l'épargne d'urgence !</span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- RIGHT PANEL: Main Analysis Panel (8 Cols) -->
+        <section class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Link input block -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                <div class="absolute -right-16 -top-16 w-36 h-36 bg-brand-500/10 rounded-full blur-3xl"></div>
+                
+                <h2 class="text-xl font-extrabold text-white mb-2 flex items-center gap-2.5">
+                    <i class="fa-solid fa-magnifying-glass-dollar text-brand-400"></i> Analyser un nouvel achat
+                </h2>
+                <p class="text-xs text-slate-200 mb-5 leading-relaxed font-medium">
+                    Collez un lien commercial (Amazon, Fnac...) ou écrivez simplement le nom de l'objet (ex: "Écran PC 144Hz"). L'Adjoint de Pacôme mènera l'enquête financière.
+                </p>
+
+                <form onsubmit="startAnalysis(event)" class="space-y-4">
+                    <div class="flex flex-col md:flex-row gap-3">
+                        <div class="relative flex-grow">
+                            <span class="absolute inset-y-0 left-3 flex items-center text-slate-400">
+                                <i class="fa-solid fa-link"></i>
+                            </span>
+                            <input type="text" id="product-input" placeholder="Ex: Casque Sony WH-1000XM5 ou https://www.amazon.fr/..." 
+                                   class="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 pl-10 pr-4 text-white text-sm focus:outline-none focus:border-brand-500 transition" required>
+                        </div>
+                        <button type="submit" class="bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-bold text-sm px-6 py-3 rounded-xl transition flex items-center justify-center gap-2 shrink-0 shadow-lg shadow-brand-600/30">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Consulter l'Adjoint</span>
+                        </button>
+                    </div>
+
+                    <!-- Recent searches container -->
+                    <div class="pt-1">
+                        <p class="text-xs text-slate-200 mb-2 font-bold flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock-rotate-left text-brand-400"></i>
+                            <span>Derniers objets recherchés :</span>
+                        </p>
+                        <div id="recent-searches-list" class="flex flex-wrap gap-2 text-xs">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Loading States -->
+            <div id="loading-block" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center shadow-xl">
+                <div class="relative inline-flex mb-4">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand-500/10 border border-brand-500/30">
+                        <i class="fa-solid fa-spinner text-2xl text-brand-400 animate-spin"></i>
+                    </span>
+                </div>
+                <h3 class="text-lg font-bold text-white" id="loading-step">Lancement de la recherche...</h3>
+                <p class="text-xs text-slate-200 mt-2 max-w-sm mx-auto font-medium" id="loading-sub">
+                    L'adjoint rassemble les meilleurs tarifs mondiaux et analyse la décence du prix.
+                </p>
+                <!-- Console log loading simulator -->
+                <div class="mt-6 bg-slate-950 p-4 rounded-xl border border-slate-800 text-left font-mono text-xs text-slate-300 max-w-lg mx-auto space-y-1.5 h-36 overflow-y-auto" id="loading-logs">
+                </div>
+            </div>
+
+            <!-- Welcome/Blank State -->
+            <div id="empty-block" class="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center shadow-xl relative overflow-hidden">
+                <div class="absolute -right-16 -bottom-16 w-32 h-32 bg-brand-500/5 rounded-full blur-3xl"></div>
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-slate-950 rounded-2xl border border-slate-800 mb-4 text-brand-400 text-2xl">
+                    <i class="fa-solid fa-plane-arrival"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">Prêt pour l'analyse budgétaire</h3>
+                <p class="text-xs text-slate-200 mt-2 max-w-sm mx-auto font-medium leading-relaxed">
+                    Configurez vos revenus à gauche puis soumettez un objet. L'adjoint vous indiquera immédiatement si c'est raisonnable ou s'il faut passer le test de nécessité.
+                </p>
+            </div>
+
+            <!-- PACÔME'S DECISION TEST WIZARD (Interactive Questionnaire) -->
+            <div id="test-wizard" class="hidden bg-slate-900 border-2 border-brand-500 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+                <div class="absolute right-4 top-4 bg-brand-500/20 text-brand-300 border border-brand-500/30 px-3 py-1 rounded-full text-[10px] font-black uppercase">
+                    Détecteur de Caprices
+                </div>
+                <h3 class="text-lg font-extrabold text-white mb-1 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-brand-400"></i> Test de Nécessité d'Achat
+                </h3>
+                <p class="text-xs text-slate-200 mb-6 font-medium">
+                    Cet achat dépasse votre budget plaisir recommandé (10%). Répondez en toute honnêteté pour que l'adjoint tranche la décision.
+                </p>
+
+                <!-- Step progress indicators -->
+                <div class="flex items-center gap-2 mb-6">
+                    <div id="step-dot-1" class="h-1 flex-grow rounded-full bg-brand-500"></div>
+                    <div id="step-dot-2" class="h-1 flex-grow rounded-full bg-slate-800"></div>
+                    <div id="step-dot-3" class="h-1 flex-grow rounded-full bg-slate-800"></div>
+                    <div id="step-dot-4" class="h-1 flex-grow rounded-full bg-slate-800"></div>
+                </div>
+
+                <!-- Step Contents -->
+                <div id="wizard-steps-container">
+                    <!-- Step 1: Urgency / Broken Gear -->
+                    <div id="wizard-step-1" class="space-y-4">
+                        <p class="text-sm font-bold text-white">Question 1/4 : S'agit-il d'un équipement essentiel qui vient de casser ? (ex: PC de travail/études, écran principal en panne, téléphone inutilisable...)</p>
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <button onclick="handleWizardAnswer(1, 'yes')" class="p-4 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-left transition hover:border-emerald-500 group">
+                                <span class="block font-bold text-emerald-400 group-hover:text-emerald-300">Oui, c'est cassé / urgent</span>
+                                <span class="block text-[11px] text-slate-300 mt-0.5 font-medium">L'achat est indispensable au quotidien ou pour travailler.</span>
+                            </button>
+                            <button onclick="handleWizardAnswer(1, 'no')" class="p-4 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-left transition hover:border-brand-500 group">
+                                <span class="block font-bold text-brand-400 group-hover:text-brand-300">Non, c'est un confort / désir</span>
+                                <span class="block text-[11px] text-slate-300 mt-0.5 font-medium">Mon matériel actuel fonctionne ou c'est un pur loisir.</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Time Reflection -->
+                    <div id="wizard-step-2" class="space-y-4 hidden">
+                        <p class="text-sm font-bold text-white">Question 2/4 : Depuis combien de temps désirez-vous réellement cet objet ?</p>
+                        <div class="grid grid-cols-3 gap-3 pt-2">
+                            <button onclick="handleWizardAnswer(2, 'whim')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-red-500">
+                                <span class="block font-bold text-red-400">Moins de 24h</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">Caprice de soirée / Impulsion</span>
+                            </button>
+                            <button onclick="handleWizardAnswer(2, 'few_days')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-amber-500">
+                                <span class="block font-bold text-amber-400">Quelques jours</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">J'y pense depuis peu</span>
+                            </button>
+                            <button onclick="handleWizardAnswer(2, 'weeks')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-emerald-500">
+                                <span class="block font-bold text-emerald-400">Plusieurs semaines</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">Désir mûri et stable</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Utility / Saisie libre -->
+                    <div id="wizard-step-3" class="space-y-4 hidden">
+                        <p class="text-sm font-bold text-white">Question 3/4 : Expliquez brièvement l'importance ou l'utilité réelle de cet objet pour vous :</p>
+                        <textarea id="wizard-explanation" placeholder="Ex: C'est pour coder mes projets personnels / Mon écran actuel a une ligne de pixels morts..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white text-xs focus:outline-none focus:border-brand-500 transition h-20"></textarea>
+                        
+                        <p class="text-xs text-slate-300 font-bold">Sélectionnez le niveau d'impact :</p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button onclick="handleWizardTextAnswer('high')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-emerald-500">
+                                <span class="block font-bold text-emerald-400">Élevé</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">Améliore ma vie / travail</span>
+                            </button>
+                            <button onclick="handleWizardTextAnswer('medium')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-brand-500">
+                                <span class="block font-bold text-brand-400">Moyen</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">Divertissement durable</span>
+                            </button>
+                            <button onclick="handleWizardTextAnswer('low')" class="p-3 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-center transition hover:border-red-500">
+                                <span class="block font-bold text-red-400">Éphémère</span>
+                                <span class="block text-[10px] text-slate-300 mt-1 font-medium">Plaisir temporaire</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Alternative Search -->
+                    <div id="wizard-step-4" class="space-y-4 hidden">
+                        <p class="text-sm font-bold text-white">Question 4/4 : Avez-vous cherché des alternatives économiques (occasion, réparation, location) ?</p>
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <button onclick="handleWizardAnswer(4, 'yes')" class="p-4 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-left transition hover:border-emerald-500">
+                                <span class="block font-bold text-emerald-400">Oui, j'ai tout comparé</span>
+                                <span class="block text-[11px] text-slate-300 mt-0.5 font-medium">C'est le meilleur prix possible pour cet état.</span>
+                            </button>
+                            <button onclick="handleWizardAnswer(4, 'no')" class="p-4 bg-slate-950 hover:bg-slate-800 border-2 border-slate-800 rounded-xl text-left transition hover:border-brand-500">
+                                <span class="block font-bold text-brand-400">Non, je veux du neuf direct</span>
+                                <span class="block text-[11px] text-slate-300 mt-0.5 font-medium">Je n'ai pas cherché d'alternative.</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESULTS PRESENTATION SECTION -->
+            <div id="result-block" class="hidden flex flex-col gap-6">
+
+                <!-- The Verdict / Decision Header Card -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden" id="verdict-card">
+                    <!-- Dynamic Accent strip -->
+                    <div class="absolute left-0 top-0 bottom-0 w-2" id="verdict-strip"></div>
+                    
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div class="space-y-1">
+                            <span class="text-[10px] font-bold tracking-widest uppercase px-2.5 py-1 rounded" id="verdict-tag">--</span>
+                            <h3 class="text-2xl font-black text-white mt-1" id="res-product-name">Nom du Produit</h3>
+                            <p class="text-xs text-slate-200 flex items-center gap-2 font-semibold">
+                                <span class="text-white bg-slate-950 px-2 py-0.5 rounded border border-slate-800" id="res-found-price">-- €</span>
+                                <span>&bull;</span>
+                                <span id="res-impact-text" class="text-slate-200">--</span>
+                            </p>
+                        </div>
+                        
+                        <div class="text-center md:text-right shrink-0 bg-slate-950 p-4 rounded-xl border border-slate-800 w-full md:w-auto">
+                            <p class="text-[10px] text-slate-300 font-bold uppercase tracking-wider">L'avis de l'Adjoint</p>
+                            <p class="text-xl font-black mt-1" id="verdict-title">--</p>
+                        </div>
+                    </div>
+
+                    <!-- AI advice summary paragraph -->
+                    <div class="mt-4 p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-white leading-relaxed font-medium" id="res-ai-summary">
+                        Recherche et décryptage budgétaire en cours...
+                    </div>
+                </div>
+
+                <!-- Financial Feasibility Indicators (Prend toute la largeur de l'alignement sans le comparatif) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-4 relative overflow-hidden">
+                    <div class="absolute -left-12 -top-12 w-24 h-24 bg-brand-500/5 rounded-full blur-2xl"></div>
+                    <h4 class="font-bold text-xs uppercase tracking-wider text-brand-300">
+                        <i class="fa-solid fa-chart-line text-brand-400 mr-1.5"></i> Analyse d'Impact Financier
+                    </h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 py-2">
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-white font-bold">
+                                    <span>Part du budget Plaisir consommé (10% max)</span>
+                                    <span class="font-black text-brand-300" id="progress-pleasure-val">--%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                    <div id="progress-pleasure-bar" class="h-full bg-brand-500 transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-white font-bold">
+                                    <span>Rapport au Reste à Vivre</span>
+                                    <span class="font-black text-white" id="progress-life-val">--%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                    <div id="progress-life-bar" class="h-full bg-slate-600 transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 flex flex-col justify-between">
+                            <div>
+                                <span class="text-xs text-slate-300 block mb-1 font-semibold">Temps de travail équivalent</span>
+                                <span class="text-sm font-black text-emerald-400 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 inline-block" id="work-time-val">-- jours d'efforts</span>
+                            </div>
+                            
+                            <!-- Mini Tip alert -->
+                            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs text-white flex items-start gap-2.5 font-medium">
+                                <i class="fa-solid fa-lightbulb text-amber-400 text-sm mt-0.5 shrink-0"></i>
+                                <p id="res-savings-tip">--</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Review Analysis: Pros & Cons -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                    <div class="absolute -right-16 -bottom-16 w-32 h-32 bg-emerald-500/5 rounded-full blur-3xl"></div>
+                    <h4 class="font-bold text-xs uppercase tracking-wider text-brand-300 mb-4">
+                        <i class="fa-solid fa-award text-brand-400 mr-1.5"></i> Fiche d'évaluation produit (Avis Globaux)
+                    </h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Pros Column -->
+                        <div class="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-4">
+                            <h5 class="text-xs font-black text-emerald-300 flex items-center gap-1.5 mb-3">
+                                <i class="fa-solid fa-circle-plus text-emerald-400"></i> Ce que l'on adore (Avantages)
+                            </h5>
+                            <ul class="space-y-2.5 text-xs text-white font-medium" id="res-pros-list">
+                                <!-- Populated dynamically -->
+                            </ul>
+                        </div>
+
+                        <!-- Cons Column -->
+                        <div class="bg-red-500/5 border border-red-500/20 rounded-xl p-4">
+                            <h5 class="text-xs font-black text-red-300 flex items-center gap-1.5 mb-3">
+                                <i class="fa-solid fa-circle-minus text-red-400"></i> Ce qu'on lui reproche (Inconvénients)
+                            </h5>
+                            <ul class="space-y-2.5 text-xs text-white font-medium" id="res-cons-list">
+                                <!-- Populated dynamically -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Source attribution if live search was used -->
+                <div id="sources-container" class="hidden text-xs text-white flex flex-wrap gap-2 items-center">
+                    <span class="font-bold text-slate-300">Sources d'information en direct :</span>
+                    <div id="sources-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950 px-4 py-6 mt-12 text-center text-xs text-slate-400 font-medium">
+        <p>&copy; 2026 L'adjoint de Pacôme &bull; Toutes les données et décisions sont calculées localement d'après la charte d'évasion budgétaire.</p>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // Global variables
+        let feasibilityChart = null;
+        let activeApiKey = localStorage.getItem('gemini_api_key') || '';
+        let currentAnalysedData = null; // Temp storage for data being tested
+        let currentFeasibilityScore = 0; // Dynamic gauge tracker
+        
+        // Questionnaire State
+        let wizardAnswers = {
+            isBroken: false,
+            timeReflection: '',
+            utility: '',
+            explanationText: '',
+            alternative: ''
+        };
+
+        // Initial defaults for dynamic search history
+        const defaultHistory = [
+            { name: "Sony WH-1000XM5", price: 320 },
+            { name: "iPhone 15 Pro", price: 1250 },
+            { name: "Nintendo Switch OLED", price: 310 },
+            { name: "Cafetière Krups Nespresso", price: 89 }
+        ];
+
+        // Mock Database for quick demo response matching
+        const demoMockData = {
+            'sony wh-1000xm5': {
+                productName: "Casque Audio Sony WH-1000XM5",
+                estimatedFrenchPrice: 320,
+                pros: [
+                    "Réduction de bruit active exceptionnelle, parfait pour s'isoler dans le train ou l'avion",
+                    "Qualité sonore riche avec signature acoustique Sony de haute précision",
+                    "Autonomie robuste de 30 heures avec charge rapide",
+                    "Confort d'utilisation plume idéal pour de longues sessions"
+                ],
+                cons: [
+                    "Le design ne se plie plus totalement à plat comme l'ancien XM4",
+                    "Tarif de base assez élevé par rapport à l'évolution fonctionnelle",
+                    "La détection automatique de port est parfois un peu trop sensible"
+                ],
+                priceVolatility: "Moyenne - Prix stable avec des baisses régulières à l'étranger.",
+                aiVerdict: "Le casque audio de référence par excellence. Si vos finances vous l'autorisent, c'est un excellent investissement pour préserver votre calme quotidien."
+            },
+            'iphone 15 pro': {
+                productName: "Apple iPhone 15 Pro (128Go)",
+                estimatedFrenchPrice: 1220,
+                pros: [
+                    "Châssis en titane plus léger et très plaisant au toucher",
+                    "Puce A17 Pro ultra-performante idéale pour les jeux et la productivité",
+                    "Port USB-C universel facilitant la recharge avec d'autres équipements",
+                    "Partie photo haut de gamme d'une fidélité redoutable"
+                ],
+                cons: [
+                    "Prix d'acquisition très lourd à l'échelle d'un salaire mensuel",
+                    "Batterie d'un jour un peu classique en usage intensif",
+                    "Nécessite l'achat d'un chargeur rapide compatible non-inclus"
+                ],
+                priceVolatility: "Faible - Les produits Apple ne subissent pas de baisse hors reconditionnement.",
+                aiVerdict: "Un magnifique smartphone haut de gamme, mais qui est financièrement très lourd. Ne tombez pas dans le piège de l'impulsion s'il dépasse l'allocation budgétaire."
+            },
+            'nintendo switch oled': {
+                productName: "Nintendo Switch Modèle OLED",
+                estimatedFrenchPrice: 310,
+                pros: [
+                    "Écran OLED de 7 pouces aux contrastes et couleurs sublimes",
+                    "La console nomade idéale pour jouer partout",
+                    "Immense catalogue de jeux phares cultes (Zelda, Mario, etc.)",
+                    "Béquille arrière robuste et bien plus stable"
+                ],
+                cons: [
+                    "Hardware vieillissant n'offrant pas de 4K en mode TV",
+                    "Évolution mineure si vous possédez déjà la version classique",
+                    "Prix des jeux exclusifs qui ne baissent jamais"
+                ],
+                priceVolatility: "Faible - Stable toute l'année.",
+                aiVerdict: "Un appareil de divertissement légendaire. Très accessible pour du jeu vidéo à haut niveau tout en préservant le budget global."
+            },
+            'cafetière krups nespresso': {
+                productName: "Cafetière Krups Nespresso Essenza Mini",
+                estimatedFrenchPrice: 89,
+                pros: [
+                    "Machine extrêmement compacte se glissant partout",
+                    "Chauffe ultrarapide en seulement 25 secondes",
+                    "Pression de 19 bars pour un espresso crémeux à coup sûr",
+                    "Simplicité déroutante à un tarif très bas"
+                ],
+                cons: [
+                    "Petit réservoir de 0.6L à remplir fréquemment",
+                    "Coût des capsules à long terme bien supérieur à la machine",
+                    "Impact environnemental des capsules jetables"
+                ],
+                priceVolatility: "Haute - Énormément de promotions régulières en ligne.",
+                aiVerdict: "La cafetière en elle-même est un achat facile et validé. Cependant, soyez vigilant à la dépense récurrente des recharges !"
+            }
+        };
+
+        window.onload = function () {
+            // Read active key
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                activeApiKey = savedKey;
+                document.getElementById('api-key-input').value = savedKey;
+                setApiStatus(true);
+            } else {
+                setApiStatus(false);
+            }
+            
+            // Generate/load recent searches
+            initializeRecentSearches();
+
+            // Run initial computations
+            updateBudgetCalculations();
+        };
+
+        function setApiStatus(hasKey) {
+            const statusIndicator = document.getElementById('key-status-indicator');
+            const modeText = document.getElementById('mode-text');
+            if (hasKey) {
+                statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+                modeText.textContent = "Recherche Live (Gemini)";
+                modeText.className = "text-emerald-400 font-bold";
+            } else {
+                statusIndicator.className = "w-2.5 h-2.5 rounded-full bg-orange-500";
+                modeText.textContent = "Démo Simulé";
+                modeText.className = "text-amber-500 font-bold";
+            }
+        }
+
+        function toggleConfig() {
+            const drawer = document.getElementById('config-drawer');
+            drawer.classList.toggle('hidden');
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('api-key-input').value.trim();
+            if (key) {
+                localStorage.setItem('gemini_api_key', key);
+                activeApiKey = key;
+                setApiStatus(true);
+                showNotification("Clé API Gemini enregistrée !", "success");
+            } else {
+                localStorage.removeItem('gemini_api_key');
+                activeApiKey = '';
+                setApiStatus(false);
+                showNotification("Clé supprimée, retour au mode Simulation.", "info");
+            }
+            toggleConfig();
+        }
+
+        function initializeRecentSearches() {
+            let history = JSON.parse(localStorage.getItem('pacome_searches'));
+            if (!history || history.length === 0) {
+                history = defaultHistory;
+                localStorage.setItem('pacome_searches', JSON.stringify(history));
+            }
+            renderRecentSearches();
+        }
+
+        function renderRecentSearches() {
+            const listContainer = document.getElementById('recent-searches-list');
+            const history = JSON.parse(localStorage.getItem('pacome_searches')) || defaultHistory;
+            listContainer.innerHTML = '';
+            
+            history.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    document.getElementById('product-input').value = item.name;
+                    showNotification(`Rechargement de l'objet : ${item.name}`, "info");
+                };
+                btn.className = "bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl transition border border-slate-700 font-bold flex items-center gap-1.5 hover:border-brand-500";
+                btn.innerHTML = `<span>🔍 ${item.name}</span>`;
+                listContainer.appendChild(btn);
+            });
+        }
+
+        function addToHistory(name, price) {
+            let history = JSON.parse(localStorage.getItem('pacome_searches')) || [];
+            // Remove duplicates of same item name
+            history = history.filter(item => item.name.toLowerCase() !== name.toLowerCase());
+            
+            // Insert newest at front
+            history.unshift({ name: name, price: price });
+            
+            // Limit to top 5
+            if (history.length > 5) {
+                history = history.slice(0, 5);
+            }
+            
+            localStorage.setItem('pacome_searches', JSON.stringify(history));
+            renderRecentSearches();
+        }
+
+        function updateBudgetCalculations() {
+            const income = parseInt(document.getElementById('monthly-income').value);
+            const fixed = parseInt(document.getElementById('fixed-costs').value);
+
+            // Pacôme's Règle d'or: strictly 10% of monthly income for Pleasure
+            const pleasureBudget = Math.round(income * 0.10);
+            
+            // Fixed expenses capped to income
+            const adjustedFixed = Math.min(fixed, income);
+            
+            // Remaining amount (after fixed costs)
+            const remainingLife = Math.max(0, income - adjustedFixed);
+            
+            // Actual savings amount (Reste à vivre minus Pleasure)
+            const savingsAmount = Math.max(0, remainingLife - pleasureBudget);
+
+            // Update DOM displays
+            document.getElementById('income-val').textContent = income.toLocaleString('fr-FR') + " €";
+            document.getElementById('fixed-val').textContent = adjustedFixed.toLocaleString('fr-FR') + " €";
+            
+            document.getElementById('pleasure-budget').textContent = pleasureBudget.toLocaleString('fr-FR') + " €";
+            document.getElementById('savings-amount').textContent = savingsAmount.toLocaleString('fr-FR') + " €";
+
+            // If an analysis is already running/done, update results based on new budget context
+            if (currentAnalysedData) {
+                let diag = "direct_pass";
+                if (parseFloat(currentAnalysedData.estimatedFrenchPrice) > pleasureBudget) {
+                    diag = "reasonable_mature"; // default fallback
+                    if (wizardAnswers.isBroken) diag = "broken_emergency";
+                }
+                displayResults(currentAnalysedData, currentAnalysedData.sources || [], diag);
+            } else {
+                // Draw dynamic neutral 0% gauge on load
+                drawFeasibilityGauge(0);
+            }
+        }
+
+        // YES OR NO BUY FEASIBILITY SCORE GAUGE
+        function drawFeasibilityGauge(score) {
+            const ctx = document.getElementById('feasibilityChart').getContext('2d');
+            
+            if (feasibilityChart) {
+                feasibilityChart.destroy();
+            }
+
+            // Determine gauge color based on percentage
+            let color = '#ef4444'; // Red (Caprice / Rejeté)
+            let statusLabel = 'NON';
+            if (score >= 70) {
+                color = '#10b981'; // Green (Oui / Recommandé)
+                statusLabel = 'OUI !';
+            } else if (score >= 40) {
+                color = '#f59e0b'; // Gold/Amber (Modéré / Recul)
+                statusLabel = 'RECUL';
+            } else if (score === 0) {
+                color = '#334155'; // Slate/Gray (Default)
+                statusLabel = 'ATTENTE';
+            }
+
+            // Update absolute labels inside gauge
+            const percentLabel = document.getElementById('gauge-percentage');
+            percentLabel.textContent = score === 0 ? "--%" : score + "%";
+            percentLabel.style.color = score === 0 ? "#ffffff" : color;
+
+            const subLabel = document.getElementById('gauge-label');
+            subLabel.textContent = score === 0 ? "Aucun objet" : statusLabel;
+            subLabel.style.color = score === 0 ? "#94a3b8" : color;
+
+            feasibilityChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [score, 100 - score],
+                        backgroundColor: [color, '#1e293b'],
+                        borderWidth: 0,
+                        hoverBackgroundColor: [color, '#1e293b']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '80%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    },
+                    rotation: -90,
+                    circumference: 180
+                }
+            });
+        }
+
+        // Helpers
+        async function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function addLog(text, type = "info") {
+            const container = document.getElementById('loading-logs');
+            const icon = type === "success" ? "✅" : type === "error" ? "❌" : "✈️";
+            container.innerHTML += `<div class="mb-1">${icon} <span class="text-white font-medium">${text}</span></div>`;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function startAnalysis(event) {
+            if (event) event.preventDefault();
+            
+            const productQuery = document.getElementById('product-input').value.trim();
+            if (!productQuery) return;
+
+            // Hide previous results/wizards
+            document.getElementById('empty-block').classList.add('hidden');
+            document.getElementById('result-block').classList.add('hidden');
+            document.getElementById('test-wizard').classList.add('hidden');
+            document.getElementById('loading-block').classList.remove('hidden');
+            
+            const logsContainer = document.getElementById('loading-logs');
+            logsContainer.innerHTML = '';
+            
+            addLog("Initialisation de l'analyseur de l'Adjoint...", "info");
+
+            if (activeApiKey) {
+                await runRealGeminiAnalysis(productQuery);
+            } else {
+                await runSimulatedAnalysis(productQuery);
+            }
+        }
+
+        async function runSimulatedAnalysis(productQuery) {
+            let cleanQuery = productQuery.toLowerCase();
+            let matchedKey = null;
+
+            // Look for closest pre-configured matched key in local DB
+            for (let key in demoMockData) {
+                if (cleanQuery.includes(key) || key.includes(cleanQuery)) {
+                    matchedKey = key;
+                    break;
+                }
+            }
+
+            let data = null;
+            if (matchedKey) {
+                data = demoMockData[matchedKey];
+            } else {
+                // Procedural generation of random product
+                const basePrice = Math.floor(Math.random() * (500 - 30) + 30);
+                data = {
+                    productName: productQuery.length > 30 ? productQuery.substring(0, 30) + "..." : productQuery,
+                    estimatedFrenchPrice: basePrice,
+                    pros: [
+                        "Excellente conception robuste à un tarif accessible",
+                        "Grand confort et polyvalence selon les retours",
+                        "Design moderne et fluide"
+                    ],
+                    cons: [
+                        "Notice de montage perfectible",
+                        "Disponibilité en magasin variable"
+                    ],
+                    priceVolatility: "Faible - Stable sur les 3 derniers mois.",
+                    aiVerdict: "Il s'agit d'un produit très convaincant d'après la communauté. Voyons ci-dessous si vos finances valident l'impulsion."
+                };
+            }
+
+            // Simulated steps
+            document.getElementById('loading-step').textContent = "Consultation du registre produit...";
+            document.getElementById('loading-sub').textContent = "Identification, détection et filtrage des doublons sur le web.";
+            addLog(`Recherche de : "${productQuery}"`, "info");
+            await delay(1000);
+            addLog(`Produit validé : "${data.productName}"`, "success");
+
+            document.getElementById('loading-step').textContent = "Calcul de conformité...";
+            document.getElementById('loading-sub').textContent = "Analyse de la décence du prix et des alternatives.";
+            addLog(`Prix relevé en France : ${data.estimatedFrenchPrice} €`, "success");
+            await delay(800);
+
+            document.getElementById('loading-step').textContent = "Évaluation budgétaire...";
+            document.getElementById('loading-sub').textContent = "Vérification des 10% de budget plaisir en cours.";
+            addLog(`Calcul du poids financier sur votre salaire restant...`, "info");
+            await delay(800);
+            addLog(`Dossier produit complet !`, "success");
+
+            // Store current data for decision evaluation
+            currentAnalysedData = data;
+
+            // Check if price exceeds pleasure budget
+            const income = parseInt(document.getElementById('monthly-income').value);
+            const pleasureBudget = Math.round(income * 0.10);
+
+            document.getElementById('loading-block').classList.add('hidden');
+
+            if (data.estimatedFrenchPrice > pleasureBudget) {
+                // EXCEEDS PLEASURE LIMIT -> Run Questionnaire
+                startWizardFlow();
+            } else {
+                // Regular valid buying layout (No questionnaire needed)
+                addToHistory(data.productName, data.estimatedFrenchPrice);
+                displayResults(data, [], "direct_pass");
+            }
+        }
+
+        async function runRealGeminiAnalysis(productQuery) {
+            const income = parseInt(document.getElementById('monthly-income').value);
+            const pleasure = Math.round(income * 0.10);
+
+            document.getElementById('loading-step').textContent = "L'adjoint consulte Google...";
+            document.getElementById('loading-sub').textContent = "Pacôme a envoyé l'adjoint scanner le web mondial avec la technologie de Grounding.";
+            addLog(`Connexion aux bases de données mondiales de Google...`, "info");
+
+            const systemPrompt = `Vous êtes L'adjoint de Pacôme, un bot d'intelligence d'achat d'élite et de rigueur budgétaire.
+            Votre rôle est d'analyser l'achat d'un produit.
+            1. Recherchez le vrai prix moyen de l'objet en France.
+            2. Extrayez les avis d'experts pour lister 3 avantages réels et 3 inconvénients objectifs.
+            3. Fournissez une synthèse intelligente pour l'utilisateur.
+            
+            Vous devez impérativement répondre en JSON STRICT sous ce format précis :
+            {
+              "productName": "Nom clair et propre du produit",
+              "estimatedFrenchPrice": 125, // prix en France sous forme de nombre
+              "pros": [
+                "Avantage 1 rédigé de façon concise",
+                "Avantage 2",
+                "Avantage 3"
+              ],
+              "cons": [
+                "Inconvénient 1",
+                "Inconvénient 2",
+                "Inconvénient 3"
+              ],
+              "priceVolatility": "Faible/Moyenne/Haute avec explication rapide",
+              "aiVerdict": "Paragraphe d'avis et d'aide à la décision objectif."
+            }`;
+
+            const userPrompt = `Analyse l'objet : "${productQuery}".
+            Mon profil budgétaire : Mon revenu mensuel est de ${income}€ et mon enveloppe plaisir mensuelle maximale (bloquée à 10%) est de ${pleasure}€.
+            Indique-moi si cet achat est judicieux et renvoie uniquement le JSON.`;
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${activeApiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
+            };
+
+            try {
+                addLog("Établissement du tunnel sécurisé Google Cloud...", "info");
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Code erreur HTTP: ${response.status}`);
+                }
+
+                addLog("Interprétation des résultats et avis...", "info");
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const responseText = candidate.content.parts[0].text;
+                    const parsedData = JSON.parse(responseText);
+                    
+                    // Extract search sources if available
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attr => ({
+                                uri: attr.web?.uri,
+                                title: attr.web?.title
+                            }))
+                            .filter(s => s.uri && s.title);
+                    }
+
+                    addLog("L'Adjoint a validé la modélisation de la décision !", "success");
+                    document.getElementById('loading-block').classList.add('hidden');
+                    
+                    currentAnalysedData = parsedData;
+                    currentAnalysedData.sources = sources; // attach sources
+
+                    // Check if price exceeds 10% pleasure budget
+                    if (parsedData.estimatedFrenchPrice > pleasure) {
+                        startWizardFlow();
+                    } else {
+                        addToHistory(parsedData.productName, parsedData.estimatedFrenchPrice);
+                        displayResults(parsedData, sources, "direct_pass");
+                    }
+                } else {
+                    throw new Error("L'API Gemini a renvoyé un format inattendu.");
+                }
+
+            } catch (error) {
+                console.error("API Error:", error);
+                addLog(`Échec de l'Adjoint Live : ${error.message}`, "error");
+                addLog("Bascule automatique sur le système de simulation locale...", "info");
+                await delay(1500);
+                await runSimulatedAnalysis(productQuery);
+            }
+        }
+
+        // QUESTIONNAIRE/WIZARD CONTROLLER
+        function startWizardFlow() {
+            // Reset wizard choices
+            wizardAnswers = {
+                isBroken: false,
+                timeReflection: '',
+                utility: '',
+                explanationText: '',
+                alternative: ''
+            };
+            document.getElementById('wizard-explanation').value = '';
+            
+            document.getElementById('test-wizard').classList.remove('hidden');
+            showStep(1);
+        }
+
+        function showStep(stepNum) {
+            // Hide all steps
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`wizard-step-${i}`).classList.add('hidden');
+                document.getElementById(`step-dot-${i}`).className = "h-1 flex-grow rounded-full bg-slate-800";
+            }
+            
+            // Show requested step
+            document.getElementById(`wizard-step-${stepNum}`).classList.remove('hidden');
+            
+            // Color dots up to current step
+            for (let i = 1; i <= stepNum; i++) {
+                document.getElementById(`step-dot-${i}`).className = "h-1 flex-grow rounded-full bg-brand-500";
+            }
+        }
+
+        function handleWizardTextAnswer(utilityRating) {
+            const explanation = document.getElementById('wizard-explanation').value.trim();
+            wizardAnswers.utility = utilityRating;
+            wizardAnswers.explanationText = explanation;
+            showStep(4);
+        }
+
+        function handleWizardAnswer(step, choice) {
+            if (step === 1) {
+                if (choice === 'yes') {
+                    // IMMEDIATELY VALIDATE AS EMERGENCY ESSENTIAL BREAKAGE (Skip rest)
+                    wizardAnswers.isBroken = true;
+                    completeWizardFlow("broken_emergency");
+                    return;
+                } else {
+                    wizardAnswers.isBroken = false;
+                    showStep(2);
+                }
+            } else if (step === 2) {
+                wizardAnswers.timeReflection = choice;
+                showStep(3);
+            } else if (step === 4) {
+                wizardAnswers.alternative = choice;
+                
+                // Calculate score to evaluate if "Caprice"
+                evaluateScoreAndComplete();
+            }
+        }
+
+        function evaluateScoreAndComplete() {
+            let capriceScore = 0;
+
+            // Q2: Time Reflection
+            if (wizardAnswers.timeReflection === 'whim') capriceScore += 3; // impulsif
+            if (wizardAnswers.timeReflection === 'few_days') capriceScore += 1;
+            
+            // Q3: Utility
+            if (wizardAnswers.utility === 'low') capriceScore += 3; // useless
+            if (wizardAnswers.utility === 'medium') capriceScore += 1;
+
+            // Q4: Alternatives
+            if (wizardAnswers.alternative === 'no') capriceScore += 2; // wanted new straight away without search
+
+            if (capriceScore >= 5) {
+                completeWizardFlow("caprice_detected");
+            } else {
+                completeWizardFlow("reasonable_mature");
+            }
+        }
+
+        function completeWizardFlow(verdictType) {
+            document.getElementById('test-wizard').classList.add('hidden');
+            
+            // Add to search history anyway
+            addToHistory(currentAnalysedData.productName, currentAnalysedData.estimatedFrenchPrice);
+
+            // Display results with appropriate diagnostic verdict
+            displayResults(currentAnalysedData, currentAnalysedData.sources || [], verdictType);
+        }
+
+        // RESULTS PRINTER
+        function displayResults(data, sources = [], diagnosticType = "direct_pass") {
+            const resultBlock = document.getElementById('result-block');
+            resultBlock.classList.remove('hidden');
+
+            document.getElementById('res-product-name').textContent = data.productName;
+            
+            const productPrice = parseFloat(data.estimatedFrenchPrice);
+            document.getElementById('res-found-price').textContent = productPrice.toLocaleString('fr-FR') + " €";
+
+            // Financial calculations
+            const income = parseInt(document.getElementById('monthly-income').value);
+            const fixed = parseInt(document.getElementById('fixed-costs').value);
+            const pleasure = Math.round(income * 0.10); // Strict 10%
+
+            const percentOfRemaining = Math.round((productPrice / (income - fixed)) * 100);
+            const percentOfPleasure = Math.round((productPrice / pleasure) * 100);
+            
+            // Hourly equivalent (Standard basis: 151.67h monthly)
+            const hourlyRate = income / 151.67;
+            const hoursRequired = (productPrice / hourlyRate).toFixed(1);
+            const daysRequired = (hoursRequired / 7).toFixed(1);
+
+            // Update impact bars
+            document.getElementById('progress-pleasure-val').textContent = percentOfPleasure + "%";
+            document.getElementById('progress-pleasure-bar').style.width = Math.min(percentOfPleasure, 100) + "%";
+            
+            document.getElementById('progress-life-val').textContent = percentOfRemaining + "%";
+            document.getElementById('progress-life-bar').style.width = Math.min(percentOfRemaining, 100) + "%";
+            
+            document.getElementById('work-time-val').textContent = `${daysRequired} jours`;
+
+            // Adjust colors of the progress bars
+            updateProgressBarColors(percentOfRemaining, percentOfPleasure);
+
+            // DECISION ENGINE & FEASIBILITY PERCENTAGE CALCULATION
+            let verdict = "";
+            let badgeClass = "";
+            let cardBorder = "";
+            let explanation = "";
+            let tip = "";
+            let feasibilityScore = 0; // Default
+
+            if (pleasure <= 0 || fixed >= income) {
+                verdict = "REJETÉ (PAS DE BUDGET PLAISIR)";
+                badgeClass = "bg-red-500/20 text-red-400 border border-red-500/30 shadow-md";
+                cardBorder = "border-red-500/30";
+                explanation = "Vos revenus actuels ne vous permettent d'allouer aucune dépense plaisir libre après règlement de vos charges obligatoires.";
+                tip = "La priorité absolue est de stabiliser votre situation financière avant de prévoir des loisirs.";
+                feasibilityScore = 5; // Very low
+            
+            } else if (diagnosticType === "broken_emergency") {
+                verdict = "URGENCE VALIDÉE ! (ÉPARGNE)";
+                badgeClass = "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10";
+                cardBorder = "border-emerald-500/30";
+                explanation = `Votre outil indispensable est hors-service. Conformément à la charte, l'Adjoint valide cet achat de nécessité. Il sera financé par votre **épargne globale d'urgence** afin de préserver votre budget plaisir des prochains mois.`;
+                tip = "Étant un achat de nécessité, vous pouvez commander immédiatement. Pensez à reconstituer votre fonds d'urgence plus tard.";
+                feasibilityScore = 100; // 100% Yes
+            
+            } else if (diagnosticType === "caprice_detected") {
+                verdict = "REJETÉ (CAPRICE DE SOIRÉE)";
+                badgeClass = "bg-red-500/20 text-red-400 border border-red-500/30 shadow-md shadow-red-500/10";
+                cardBorder = "border-red-500/30";
+                explanation = `Le détecteur a tranché : cet achat est impulsif et peu utile par rapport à son prix de ${productPrice}€ (${percentOfPleasure}% de votre budget plaisir). L'Adjoint vous conseille vivement d'y renoncer ce soir. Votre futur voyage vous remerciera !`;
+                
+                if (wizardAnswers.explanationText) {
+                    explanation += `<br><br><strong class="text-white">Votre motif saisi :</strong> "${wizardAnswers.explanationText}" (jugé insuffisant pour justifier ce caprice budgétaire).`;
+                }
+                
+                tip = "Fermez cet onglet, buvez un verre d'eau et réévaluez le mois prochain si l'envie persiste.";
+                feasibilityScore = 15; // 15% Yes (Not recommended)
+            
+            } else if (diagnosticType === "reasonable_mature") {
+                verdict = "VALIDÉ AVEC RECUL";
+                badgeClass = "bg-amber-500/20 text-amber-400 border border-amber-500/30 shadow-md shadow-amber-500/10";
+                cardBorder = "border-amber-500/30";
+                explanation = `Bien que supérieur à vos 10% mensuels, le test confirme qu'il s'agit d'un projet d'achat mûr, réfléchi et utile. L'adjoint valide l'achat mais vous conseille d'attendre 72 heures d'office ou de le planifier sur 2 mois d'économies.`;
+                
+                if (wizardAnswers.explanationText) {
+                    explanation += `<br><br><strong class="text-white">Votre motif saisi :</strong> "${wizardAnswers.explanationText}".`;
+                }
+                
+                tip = "L'achat est intelligent. Essayez de voir si une excellente occasion ou reconditionné peut faire baisser la note.";
+                feasibilityScore = 75; // 75% Yes (Good to go but wait a bit)
+            
+            } else {
+                // direct_pass (low price)
+                verdict = "ACHAT DIRECT VALIDÉ !";
+                badgeClass = "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/10";
+                cardBorder = "border-emerald-500/30";
+                explanation = `Achat totalement validé ! Cet objet représente seulement ${percentOfPleasure}% de votre budget plaisir mensuel de 10% (${pleasure}€). Il n'impacte en rien votre sécurité financière ni vos économies d'évasion.`;
+                tip = "Vous maîtrisez vos finances avec brio. Vous pouvez vous l'offrir l'esprit tranquille !";
+                feasibilityScore = 100; // 100% Yes
+            }
+
+            // Render the brand-new gauge with calculated percentage score!
+            drawFeasibilityGauge(feasibilityScore);
+
+            // Update verdict visuals
+            const verdictCard = document.getElementById('verdict-card');
+            const verdictStrip = document.getElementById('verdict-strip');
+            const verdictTag = document.getElementById('verdict-tag');
+            const verdictTitle = document.getElementById('verdict-title');
+
+            verdictCard.className = `bg-slate-900 border ${cardBorder} rounded-2xl p-6 shadow-xl relative overflow-hidden`;
+            verdictTag.className = `text-[10px] font-black tracking-widest uppercase px-2.5 py-1 rounded-md ${badgeClass}`;
+            verdictTag.textContent = verdict;
+            verdictTitle.textContent = verdict;
+            verdictTitle.className = "text-xl font-black mt-1 " + (verdict.includes("VALIDÉ") ? "text-emerald-400" : verdict.includes("RECUL") || verdict.includes("URGENCE") ? "text-amber-400" : "text-red-400");
+            
+            verdictStrip.className = "absolute left-0 top-0 bottom-0 w-2 " + (verdict.includes("DIRECT VALIDÉ") ? "bg-emerald-500" : verdict.includes("URGENCE") || verdict.includes("RECUL") ? "bg-amber-500" : "bg-red-500");
+
+            document.getElementById('res-impact-text').textContent = `Consomme ${percentOfRemaining}% du reste à vivre & ${percentOfPleasure}% du budget plaisir (10%)`;
+            document.getElementById('res-ai-summary').innerHTML = `
+                <div class="font-bold text-white mb-1">Analyse de l'Adjoint :</div>
+                <p class="text-slate-200 mb-2">${data.aiVerdict}</p>
+                <div class="text-[11px] text-white mt-2 pt-2 border-t border-slate-800">
+                    <strong class="text-brand-300">Note du copilote :</strong> ${explanation}
+                </div>
+            `;
+            document.getElementById('res-savings-tip').textContent = tip;
+
+            // Pros and Cons lists
+            const prosList = document.getElementById('res-pros-list');
+            prosList.innerHTML = '';
+            data.pros.forEach(p => {
+                prosList.innerHTML += `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-400 mt-0.5 shrink-0"></i><span class="text-slate-100">${p}</span></li>`;
+            });
+
+            const consList = document.getElementById('res-cons-list');
+            consList.innerHTML = '';
+            data.cons.forEach(c => {
+                consList.innerHTML += `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-xmark text-red-400 mt-0.5 shrink-0"></i><span class="text-slate-100">${c}</span></li>`;
+            });
+
+            // External citation links
+            const sourcesContainer = document.getElementById('sources-container');
+            const sourcesList = document.getElementById('sources-list');
+            
+            if (sources && sources.length > 0) {
+                sourcesContainer.classList.remove('hidden');
+                sourcesList.innerHTML = '';
+                sources.slice(0, 3).forEach(src => {
+                    sourcesList.innerHTML += `
+                        <a href="${src.uri}" target="_blank" class="bg-slate-900 border border-slate-800 text-white hover:text-brand-300 px-2.5 py-1 rounded text-[11px] font-bold transition flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-up-right-from-square text-brand-400 text-[9px]"></i>
+                            <span>${src.title.length > 25 ? src.title.substring(0, 25) + "..." : src.title}</span>
+                        </a>
+                    `;
+                });
+            } else {
+                sourcesContainer.classList.add('hidden');
+            }
+        }
+
+        function updateProgressBarColors(remainingP, pleasureP) {
+            const lifeBar = document.getElementById('progress-life-bar');
+            const pleasureBar = document.getElementById('progress-pleasure-bar');
+
+            // Remaining life bar coloring
+            if (remainingP > 40) {
+                lifeBar.className = "h-full bg-red-500 transition-all duration-500";
+            } else if (remainingP > 20) {
+                lifeBar.className = "h-full bg-amber-500 transition-all duration-500";
+            } else {
+                lifeBar.className = "h-full bg-brand-500 transition-all duration-500";
+            }
+
+            // Pleasure budget bar coloring
+            if (pleasureP > 100) {
+                pleasureBar.className = "h-full bg-red-500 transition-all duration-500";
+            } else if (pleasureP > 50) {
+                pleasureBar.className = "h-full bg-amber-500 transition-all duration-500";
+            } else {
+                pleasureBar.className = "h-full bg-brand-500 transition-all duration-500";
+            }
+        }
+
+        // Beautiful customized micro-notifications
+        function showNotification(text, type = "info") {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl text-xs font-black shadow-xl border flex items-center gap-2 transform transition-all duration-300 translate-y-10 opacity-0 ${
+                type === 'success' ? 'bg-emerald-950 border-emerald-800 text-emerald-400' :
+                type === 'error' ? 'bg-red-950 border-red-800 text-red-400' :
+                'bg-slate-900 border-slate-800 text-white'
+            }`;
+            
+            const icon = type === 'success' ? '<i class="fa-solid fa-circle-check"></i>' : 
+                         type === 'error' ? '<i class="fa-solid fa-triangle-exclamation"></i>' :
+                         '<i class="fa-solid fa-circle-info"></i>';
+                         
+            toast.innerHTML = `${icon} <span>${text}</span>`;
+            document.body.appendChild(toast);
+            
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+
+            // Animate out
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
